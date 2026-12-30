@@ -1,0 +1,9 @@
+# 악보 원본/이미지는 공개 저장소에 올리지 않습니다 (기기 브라우저 IndexedDB에만 저장)
+sheets/
+*.pdf
+*.PDF
+
+# OS / 편집기
+.DS_Store
+Thumbs.db
+*.swp
