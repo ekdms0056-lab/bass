@@ -155,8 +155,8 @@ img{max-width:100%}
 .row-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap}
 .badge i{width:7px;height:7px;border-radius:50%;display:inline-block}
-.badge.learning i{background:var(--amber)}
-.badge.learned i{background:var(--green)}
+.badge.learning i{background:var(--green)}
+.badge.learned i{background:var(--faint)}
 .sheet-pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--fill);color:var(--muted);white-space:nowrap}
 .sheet-pill.none{background:transparent;color:var(--faint);padding:3px 0}
 .song-row .chev{color:var(--faint)}
@@ -212,8 +212,8 @@ img{max-width:100%}
   background:var(--fill);padding:6px 10px;border-radius:99px;white-space:nowrap;
 }
 .status-badge i{width:7px;height:7px;border-radius:50%;display:inline-block}
-.status-badge.learning i{background:var(--amber)}
-.status-badge.learned i{background:var(--green)}
+.status-badge.learning i{background:var(--green)}
+.status-badge.learned i{background:var(--faint)}
 
 .practice-grid{display:flex;flex-direction:column;gap:12px}
 .col-left,.col-right{display:contents}
