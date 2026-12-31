@@ -45,15 +45,24 @@
     { id: 'love-is-blind', title: 'Love is Blind', artist: 'CODE KUNST, Jung Kook', bpm: 105, youtubeId: '12s3TIigzeI', sheets: BUILTIN_SHEETS['love-is-blind'].slice() }
   ];
 
-  // 기본 내장 싱크 프리셋 — 실제 음원(YouTube 12s3TIigzeI, 3:18) 기준으로 계산한 줄 경계 시각(초)
-  // · Love is Blind: 악보 12/8, ♩=105 → 한 마디(점4분음표 4박) = 3.4286초 (= ♩. 70 BPM), 4마디(한 줄) = 13.714초
+  // 기본 내장 싱크 프리셋 — 실제 음원(YouTube 12s3TIigzeI, 3:18)의 박자와 실제 가사(LRC) 시각으로 맞춘 줄 경계 시각(초)
+  // · Love is Blind: 악보 12/8, ♩=105 → 한 박(점4분음표) = 70 BPM(0.8571초), 한 마디 = 3.4286초, 4마디(한 줄) = 13.714초
   // · 곡은 0:00에서 거의 바로 시작(첫 박 약 0.16초). 56마디가 약 192.2초에 끝나고 남은 약 5.8초는 마지막 음의 여운
-  // · tapsLine[i] = (i+1)번째 줄과 (i+2)번째 줄 사이 경계 = 0.16 + (i+1) × 13.714초 (2~14번째 줄이 시작되는 시각)
+  // · 프리셋 v2(2026-12-31): 줄이 바뀌는 곳을 '새 줄 첫 마디 시작 박'과 '새 줄 첫 가사가 불리는 시각(LRC 단어 타임스탬프)' 중
+  //   먼저 오는 쪽으로 잡고, 연주자가 미리 볼 수 있도록 리드타임 0.6초를 뺐습니다.
+  //   예) #03 'am' 26.78초 / 새 마디 27.59초 → 26.78 − 0.6 = 26.18 · #09 'Night…' 109.97초 / 새 마디 109.87초 → 109.87 − 0.6 = 109.27
+  // · tapsLine[i] = (i+1)번째 줄과 (i+2)번째 줄 사이 경계 = 2~14번째 줄이 시작되는 시각
+  // · presetVersion = 이 프리셋의 버전. 올라가면 예전 프리셋 값으로 저장돼 있던 곡도 부팅할 때 새 값으로 바뀝니다.
   var BUILTIN_SYNC = {
     'love-is-blind': {
+      presetVersion: 2,
       syncMode: 'taps',
-      tapsLine: [13.87, 27.59, 41.30, 55.02, 68.73, 82.45, 96.16, 109.87, 123.59, 137.30, 151.02, 164.73, 178.45]
+      tapsLine: [13.27, 26.18, 40.70, 53.96, 68.09, 81.85, 95.13, 109.27, 122.73, 136.70, 149.73, 164.13, 177.85]
     }
+  };
+  // 예전(버전 1) 프리셋 값 — IndexedDB에 이 값이 그대로 남아 있으면 사용자가 직접 탭한 기록이 아니라 묵은 프리셋으로 보고 새 프리셋으로 바꿉니다.
+  var LEGACY_PRESET_TAPS = {
+    'love-is-blind': [13.87, 27.59, 41.30, 55.02, 68.73, 82.45, 96.16, 109.87, 123.59, 137.30, 151.02, 164.73, 178.45]
   };
 
   var RATES = [0.25, 0.5, 0.75, 1];
@@ -236,13 +245,30 @@
     }
     return false;
   }
-  // 기본 내장 싱크 프리셋 적용 — 직접 탭한 기록이 없을 때만. 적용했으면 true
+  // tapsLine 배열이 프리셋 값과 같은지 (0.02초 이내)
+  function tapsMatchPreset(arr, presetArr) {
+    if (!Array.isArray(arr) || !Array.isArray(presetArr) || arr.length !== presetArr.length) return false;
+    for (var i = 0; i < arr.length; i++) {
+      var a = arr[i], b = presetArr[i];
+      if (typeof a !== 'number' || !isFinite(a) || Math.abs(a - b) > 0.02) return false;
+    }
+    return true;
+  }
+  // 기본 내장 싱크 프리셋 적용 — 직접 탭한 기록이 없거나, 저장된 값이 예전 프리셋과 똑같을 때만. 적용했으면 true
   function applyBuiltinSync(song) {
     var preset = song && BUILTIN_SYNC[song.id];
     if (!preset) return false;
-    if (hasRecordedTaps(song)) return false;   // 사용자가 직접 탭한 기록이 있으면 그대로 유지
+    var rec = hasRecordedTaps(song);
+    var legacy = rec && tapsMatchPreset(song.tapsLine, LEGACY_PRESET_TAPS[song.id]);   // 예전 프리셋이 저장돼 있던 곡
+    if (rec && !legacy) return false;   // 사용자가 직접 탭한 기록은 그대로 유지
+    var curVer = Number(song.syncPresetVersion) || 0;
+    // 프리셋을 이미 최신으로 받았고 사용자가 다른 방식(균등 분배)을 골라 둔 경우엔 건드리지 않음
+    if (!rec && curVer === preset.presetVersion && song.syncMode !== preset.syncMode) return false;
+    if (curVer === preset.presetVersion && tapsMatchPreset(song.tapsLine, preset.tapsLine) && song.syncMode === preset.syncMode) return false;
     song.syncMode = preset.syncMode;
     song.tapsLine = preset.tapsLine.slice();
+    song.syncPresetVersion = preset.presetVersion;
+    if (legacy) song.syncAdjust = 0;   // 예전 프리셋에 맞춰 두었던 ±보정은 새 프리셋 기준에서 0으로
     return true;
   }
 
@@ -258,6 +284,7 @@
       startOffset: Number(s.startOffset) || 0,
       syncAdjust: Number(s.syncAdjust) || 0,
       syncMode: s.syncMode === 'taps' ? 'taps' : 'equal',
+      syncPresetVersion: Number(s.syncPresetVersion) || 0,
       tapsLine: normalizeTapsLine(s),
       autoAdvance: s.autoAdvance === false ? false : true,
       memo: s.memo || '',
@@ -1938,7 +1965,7 @@
       var songs = r[0] || [], sheets = r[1] || [], meta = r[2];
       state.songs = songs.map(normalizeSong);
       sheets.forEach(function (rec) { state.sheets[rec.id] = rec; });
-      // 이미 저장돼 있던 기본 곡(IndexedDB)에도, 직접 탭한 기록이 없으면 내장 싱크 프리셋을 채워 넣습니다.
+      // 이미 저장돼 있던 기본 곡(IndexedDB)에도, 직접 탭한 기록이 없거나 예전 프리셋 값이면 최신 내장 싱크 프리셋으로 맞춥니다.
       var presetApplied = state.songs.filter(applyBuiltinSync);
       if (meta) {
         if (presetApplied.length) return Promise.all(presetApplied.map(function (s) { return saveSong(s, true); }));
