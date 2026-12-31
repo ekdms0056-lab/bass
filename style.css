@@ -180,7 +180,7 @@ img{max-width:100%}
    연습 화면
    ============================================================ */
 .practice-page{
-  max-width:1240px;margin:0 auto;
+  max-width:min(1760px, 96vw);margin:0 auto;
   padding:8px 16px calc(var(--bar-h) + 40px + env(safe-area-inset-bottom));
 }
 @media (min-width:960px){
@@ -223,8 +223,10 @@ img{max-width:100%}
 .memo-card{order:4}
 .col-left,.col-right{flex-direction:column;gap:14px}
 @media (min-width:960px){
-  .practice-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:16px;align-items:start}
-  .col-left,.col-right{display:flex}
+  .practice-grid{display:grid;grid-template-columns:minmax(360px,0.85fr) minmax(560px,1.65fr);gap:18px;align-items:stretch}
+  .col-left,.col-right{display:flex;height:100%}
+  .col-left .metro-card{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+  .col-right .sheet-card{flex:1 1 auto;display:flex;flex-direction:column}
 }
 
 /* ---------- 플레이어 ---------- */

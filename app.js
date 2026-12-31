@@ -945,10 +945,6 @@
         '</div>' +
         '<div class="col-right">' +
           '<section class="card sheet-card" id="sheetCard"></section>' +
-          '<section class="card memo-card">' +
-            '<div class="cardhead"><h2>연습 메모</h2><span class="save-state" id="memoState"></span></div>' +
-            '<textarea id="memoInput" class="memo-input" rows="4" placeholder="오늘 어려웠던 부분, 프렛 번호, 템포 메모…">' + esc(s.memo || '') + '</textarea>' +
-          '</section>' +
         '</div>' +
       '</div>' +
       '<div class="mobile-bar">' +
@@ -1007,22 +1003,6 @@
     lr.addEventListener('change', function () {
       state.metro.linkRate = lr.checked;
       updateMetroUI();
-    });
-
-    // 메모 자동 저장
-    var memo = document.getElementById('memoInput');
-    memo.addEventListener('input', function () {
-      song.memo = memo.value;
-      var st = document.getElementById('memoState');
-      if (st) st.textContent = '저장 중…';
-      saveSong(song).then(function () {
-        var st2 = document.getElementById('memoState');
-        if (st2) {
-          st2.textContent = '저장됨';
-          clearTimeout(state.memoStateTimer);
-          state.memoStateTimer = setTimeout(function () { if (st2) st2.textContent = ''; }, 1600);
-        }
-      });
     });
   }
 
