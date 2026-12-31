@@ -79,14 +79,17 @@
       tapsLine: [54.45, 62.52, 70.59, 78.66, 132.10, 140.17, 148.24, 156.30, 164.37, 172.44]
     },
     'love-is-blind': {
-      presetVersion: 2,
+      presetVersion: 3,
       syncMode: 'taps',
-      tapsLine: [13.27, 26.18, 40.70, 53.96, 68.09, 81.85, 95.13, 109.27, 122.73, 136.70, 149.73, 164.13, 177.85]
+      tapsLine: [11.77, 24.68, 39.20, 52.46, 66.59, 80.35, 93.63, 107.77, 121.23, 135.20, 148.23, 162.63, 176.35]
     }
   };
-  // 예전(버전 1) 프리셋 값 — IndexedDB에 이 값이 그대로 남아 있으면 사용자가 직접 탭한 기록이 아니라 묵은 프리셋으로 보고 새 프리셋으로 바꿉니다.
+  // 예전 프리셋 값(v1, v2) — IndexedDB에 이 값이 그대로 남아 있으면 사용자가 직접 탭한 기록이 아니라 묵은 프리셋으로 보고 새 프리셋으로 바꿉니다.
   var LEGACY_PRESET_TAPS = {
-    'love-is-blind': [13.87, 27.59, 41.30, 55.02, 68.73, 82.45, 96.16, 109.87, 123.59, 137.30, 151.02, 164.73, 178.45]
+    'love-is-blind': [
+      [13.87, 27.59, 41.30, 55.02, 68.73, 82.45, 96.16, 109.87, 123.59, 137.30, 151.02, 164.73, 178.45],
+      [13.27, 26.18, 40.70, 53.96, 68.09, 81.85, 95.13, 109.27, 122.73, 136.70, 149.73, 164.13, 177.85]
+    ]
   };
 
   var RATES = [0.25, 0.5, 0.75, 1];
@@ -278,12 +281,22 @@
     }
     return true;
   }
+  function matchesAnyLegacy(arr, leg) {
+    if (!Array.isArray(leg) || !leg.length) return false;
+    if (Array.isArray(leg[0])) {
+      for (var i = 0; i < leg.length; i++) {
+        if (tapsMatchPreset(arr, leg[i])) return true;
+      }
+      return false;
+    }
+    return tapsMatchPreset(arr, leg);
+  }
   // 기본 내장 싱크 프리셋 적용 — 직접 탭한 기록이 없거나, 저장된 값이 예전 프리셋과 똑같을 때만. 적용했으면 true
   function applyBuiltinSync(song) {
     var preset = song && BUILTIN_SYNC[song.id];
     if (!preset) return false;
     var rec = hasRecordedTaps(song);
-    var legacy = rec && tapsMatchPreset(song.tapsLine, LEGACY_PRESET_TAPS[song.id]);   // 예전 프리셋이 저장돼 있던 곡
+    var legacy = rec && matchesAnyLegacy(song.tapsLine, LEGACY_PRESET_TAPS[song.id]);   // 예전 프리셋이 저장돼 있던 곡
     if (rec && !legacy) return false;   // 사용자가 직접 탭한 기록은 그대로 유지
     var curVer = Number(song.syncPresetVersion) || 0;
     // 프리셋을 이미 최신으로 받았고 사용자가 다른 방식(균등 분배)을 골라 둔 경우엔 건드리지 않음
