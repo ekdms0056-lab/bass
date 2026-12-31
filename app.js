@@ -1205,8 +1205,6 @@
         '<span class="pgind" id="pgInd">' + stepLabel(state.page, mode, n, unit) + '</span>' +
         '<button type="button" class="pgbtn" id="pgNext">다음<svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg></button>' +
       '</div>' +
-      '<p class="hint center">악보를 누르면 크게 볼 수 있어요 · 악보를 좌우로 밀어서 넘길 수 있어요</p>' +
-      (sheets[0].builtin ? '<p class="hint center" id="builtinNote">기본으로 들어 있는 악보예요 · 내 악보를 올리면 올린 악보를 먼저 보여 줘요</p>' : '') +
       '<div class="sync-panel">' +
         '<div class="sync-top">' +
           '<label class="switch"><input type="checkbox" id="autoToggle"><span class="track"></span><span class="lbl">자동 넘기기</span></label>' +
