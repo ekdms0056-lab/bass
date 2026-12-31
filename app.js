@@ -307,7 +307,7 @@
       youtubeId: s.youtubeId || '',
       startOffset: Number(s.startOffset) || 0,
       syncAdjust: Number(s.syncAdjust) || 0,
-      syncMode: s.syncMode === 'taps' ? 'taps' : 'equal',
+      syncMode: 'taps',
       syncPresetVersion: Number(s.syncPresetVersion) || 0,
       tapsLine: normalizeTapsLine(s),
       autoAdvance: s.autoAdvance === false ? false : true,
@@ -1296,10 +1296,6 @@
             '<div class="adj"><button type="button" class="adjbtn" id="adjMinus" aria-label="0.5초 앞당기기">−0.5초</button><span class="adjval" id="adjVal">0.0초</span><button type="button" class="adjbtn" id="adjPlus" aria-label="0.5초 늦추기">+0.5초</button></div>' +
           '</div>' +
         '</div>' +
-        '<div class="seg wide sync-seg" role="group" aria-label="자동 넘기기 방식">' +
-          '<button type="button" class="seg-btn" data-sync="equal">곡 길이 균등 분배</button>' +
-          '<button type="button" class="seg-btn" data-sync="taps">직접 탭 (Sync tap)</button>' +
-        '</div>' +
         '<div class="sync-detail" id="syncDetail"></div>' +
       '</div>' +
       '<div class="sheet-manage">' +
@@ -1309,9 +1305,6 @@
 
     $all('[data-view]', card).forEach(function (b) {
       b.addEventListener('click', function () { setLineMode(b.getAttribute('data-view')); });
-    });
-    $all('[data-sync]', card).forEach(function (b) {
-      b.addEventListener('click', function () { setSyncMode(song, b.getAttribute('data-sync')); });
     });
     document.getElementById('pgPrev').addEventListener('click', function () { stepBy(-1); });
     document.getElementById('pgNext').addEventListener('click', function () { stepBy(1); });
