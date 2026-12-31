@@ -1,6 +1,7 @@
 /* 베이스 연습실 — app.js
  * 정적 웹앱: YouTube IFrame Player API + IndexedDB + WebAudio
- * 악보 이미지는 이 기기 브라우저(IndexedDB)에만 저장되며 어디에도 업로드되지 않습니다.
+ * 기본 5곡의 악보는 저장소의 sheets/ 폴더에 함께 배포되고,
+ * 사용자가 직접 올린 악보는 이 기기 브라우저(IndexedDB)에만 저장됩니다.
  */
 (function () {
   'use strict';
@@ -14,13 +15,35 @@
   var ST_SHEETS = 'sheets';
   var ST_META = 'meta';
 
-  // 기본 내장 곡: 메타데이터만 (악보 이미지는 사용자가 웹에서 직접 올려 기기에 저장)
+  // 기본 내장 악보: 저장소의 sheets/<곡 id>/page-XX.webp (사이트와 함께 공개 배포)
+  var BUILTIN_SHEETS = {
+    'nanchun': [
+      'sheets/nanchun/page-01.webp', 'sheets/nanchun/page-02.webp', 'sheets/nanchun/page-03.webp', 'sheets/nanchun/page-04.webp'
+    ],
+    'dont-look-back-in-anger': [
+      'sheets/dont-look-back-in-anger/page-01.webp', 'sheets/dont-look-back-in-anger/page-02.webp', 'sheets/dont-look-back-in-anger/page-03.webp',
+      'sheets/dont-look-back-in-anger/page-04.webp', 'sheets/dont-look-back-in-anger/page-05.webp'
+    ],
+    'kkot-i-doe-eojwo': [
+      'sheets/kkot-i-doe-eojwo/page-01.webp', 'sheets/kkot-i-doe-eojwo/page-02.webp', 'sheets/kkot-i-doe-eojwo/page-03.webp',
+      'sheets/kkot-i-doe-eojwo/page-04.webp', 'sheets/kkot-i-doe-eojwo/page-05.webp', 'sheets/kkot-i-doe-eojwo/page-06.webp'
+    ],
+    'sasin': [
+      'sheets/sasin/page-01.webp', 'sheets/sasin/page-02.webp'
+    ],
+    'love-is-blind': [
+      'sheets/love-is-blind/page-01.webp', 'sheets/love-is-blind/page-02.webp'
+    ]
+  };
+
+  // 기본 내장 곡 5곡: 메타데이터 + 기본 악보 URL 목록
+  // (직접 올린 악보가 IndexedDB에 있으면 그 악보를 먼저 보여 주고, 없으면 내장 악보를 보여 줍니다)
   var SEED_SONGS = [
-    { id: 'nanchun', title: '난춘', artist: '새소년', bpm: 94, youtubeId: 'zn-00Md-UiI' },
-    { id: 'dont-look-back-in-anger', title: "Don't Look Back In Anger", artist: 'Oasis', bpm: 82, youtubeId: 'oplra1FJxWI' },
-    { id: 'kkot-i-doe-eojwo', title: '꽃이 되어줘 (花になって)', artist: '녹황색사회', bpm: 192, youtubeId: 'Ykf3t_XbFG8' },
-    { id: 'sasin', title: '사신 (死神)', artist: '요네즈 켄시', bpm: 119, youtubeId: 'Oi28j-pfBsc' },
-    { id: 'love-is-blind', title: 'Love is Blind', artist: 'CODE KUNST, Jung Kook', bpm: 105, youtubeId: '12s3TIigzeI' }
+    { id: 'nanchun', title: '난춘', artist: '새소년', bpm: 94, youtubeId: 'zn-00Md-UiI', sheets: BUILTIN_SHEETS['nanchun'].slice() },
+    { id: 'dont-look-back-in-anger', title: "Don't Look Back In Anger", artist: 'Oasis', bpm: 82, youtubeId: 'oplra1FJxWI', sheets: BUILTIN_SHEETS['dont-look-back-in-anger'].slice() },
+    { id: 'kkot-i-doe-eojwo', title: '꽃이 되어줘 (花になって)', artist: '녹황색사회', bpm: 192, youtubeId: 'Ykf3t_XbFG8', sheets: BUILTIN_SHEETS['kkot-i-doe-eojwo'].slice() },
+    { id: 'sasin', title: '사신 (死神)', artist: '요네즈 켄시', bpm: 119, youtubeId: 'Oi28j-pfBsc', sheets: BUILTIN_SHEETS['sasin'].slice() },
+    { id: 'love-is-blind', title: 'Love is Blind', artist: 'CODE KUNST, Jung Kook', bpm: 105, youtubeId: '12s3TIigzeI', sheets: BUILTIN_SHEETS['love-is-blind'].slice() }
   ];
 
   var RATES = [0.25, 0.5, 0.75, 1];
@@ -162,6 +185,7 @@
     manualHold: false,
     lastAutoTarget: null,
     lastStatusText: '',
+    seekGuard: null,   // { until, target } — 유튜브가 이동 전 위치를 돌려주는 동안 깜박임 방지
 
     tickTimer: 0,
     memoStateTimer: 0,
@@ -192,6 +216,7 @@
       autoAdvance: s.autoAdvance === false ? false : true,
       memo: s.memo || '',
       sheetIds: Array.isArray(s.sheetIds) ? s.sheetIds.slice() : [],
+      sheets: Array.isArray(s.sheets) ? s.sheets.filter(function (u) { return typeof u === 'string' && u; }) : [],
       createdAt: Number(s.createdAt) || Date.now(),
       updatedAt: Number(s.updatedAt) || Date.now()
     };
@@ -262,14 +287,29 @@
     }
     return state.urls[rec.id];
   }
+  function builtinSheetUrls(song) {
+    if (!song) return [];
+    if (BUILTIN_SHEETS[song.id] && BUILTIN_SHEETS[song.id].length) return BUILTIN_SHEETS[song.id];
+    if (Array.isArray(song.sheets) && song.sheets.length) return song.sheets;
+    return [];
+  }
   function getSheets(song) {
     var out = [];
     (song.sheetIds || []).forEach(function (id) {
       var rec = state.sheets[id];
       if (!rec) return;
-      out.push({ id: id, name: rec.name || '', url: sheetUrl(rec) });
+      out.push({ id: id, name: rec.name || '', url: sheetUrl(rec), builtin: false });
     });
-    return out;
+    if (out.length) return out;
+    // 직접 올린 악보가 없으면(기존 IndexedDB 곡 포함) 기본 내장 악보를 보여 줍니다.
+    return builtinSheetUrls(song).map(function (url, i) {
+      var file = String(url).split('/').pop() || ('page-' + pad2(i + 1) + '.webp');
+      return { id: 'builtin:' + song.id + ':' + i, name: file, url: url, builtin: true };
+    });
+  }
+  function sheetCountOf(song) {
+    var n = (song.sheetIds || []).filter(function (id) { return !!state.sheets[id]; }).length;
+    return n || builtinSheetUrls(song).length;
   }
   function stepCount(sheets, viewMode) {
     var n = sheets.length;
@@ -319,6 +359,7 @@
     destroyPlayer();
     state.metro.linkRate = false;
     state.lastStatusText = '';
+    state.seekGuard = null;
   }
 
   /* ============================================================
@@ -381,7 +422,7 @@
     if (shown.length) {
       html += '<ul class="song-list">';
       shown.forEach(function (s) {
-        var sheetN = (s.sheetIds || []).filter(function (id) { return !!state.sheets[id]; }).length;
+        var sheetN = sheetCountOf(s);
         var meta = [s.artist, s.bpm ? s.bpm + ' BPM' : ''].filter(Boolean).join(' · ');
         html += '<li><button type="button" class="song-row" data-id="' + esc(s.id) + '">' +
           '<span class="row-icon" aria-hidden="true"><svg class="ic"><use href="#i-music"></use></svg></span>' +
@@ -411,8 +452,8 @@
   function renderStorageLine() {
     var el = document.getElementById('storageLine');
     if (!el) return;
-    var sheetCount = Object.keys(state.sheets).length;
-    var base = '곡 ' + state.songs.length + '개 · 악보 ' + sheetCount + '장 · 악보와 메모는 이 기기 브라우저에만 저장돼요';
+    var sheetCount = state.songs.reduce(function (sum, s) { return sum + sheetCountOf(s); }, 0);
+    var base = '곡 ' + state.songs.length + '개 · 악보 ' + sheetCount + '장 · 내가 올린 악보와 메모는 이 기기 브라우저에만 저장돼요';
     if (navigator.storage && navigator.storage.estimate) {
       navigator.storage.estimate().then(function (est) {
         var used = est && est.usage ? est.usage : 0;
@@ -690,11 +731,15 @@
     state.current = Math.max(0, t);
     state.manualHold = false;
     state.lastAutoTarget = null;
+    state.seekGuard = { until: Date.now() + 1000, target: state.current };
     if (state.playerReady && state.player) {
       try { state.player.seekTo(t, true); } catch (e) { }
     }
     var tc = document.getElementById('tCur');
     if (tc) tc.textContent = fmtTime(state.current);
+    // 이동한 위치의 악보로 즉시 따라갑니다.
+    var song = getSong(state.route.id);
+    if (song) syncPageNow(song);
     updateSyncUI();
   }
   function seekBy(d) {
@@ -772,6 +817,7 @@
   function renderPractice(song) {
     document.title = song.title + ' · 베이스 연습실';
     state.page = 0; state.manualHold = false; state.lastAutoTarget = null; state.lastStatusText = '';
+    state.seekGuard = null;
     state.loop = { a: null, b: null, on: true, guard: 0 };
     state.rate = 1; state.duration = 0; state.current = 0; state.seeking = false;
     state.playerReady = false; state.playerError = null; state.playerState = -1;
@@ -966,6 +1012,12 @@
     try { t = p.getCurrentTime() || 0; } catch (e) { }
     try { d = p.getDuration() || 0; } catch (e) { }
     if (d > 0) state.duration = d;
+    // 큰 이동 직후 유튜브가 아직 옛 위치를 돌려주면 이동한 위치를 유지합니다 (깜박임 방지)
+    var sg = state.seekGuard;
+    if (sg) {
+      if (Date.now() < sg.until && Math.abs(t - sg.target) > 1.5) t = sg.target;
+      else state.seekGuard = null;
+    }
     state.current = t;
 
     // A-B 구간 반복
@@ -991,11 +1043,11 @@
       var td = document.getElementById('tDur'); if (td && state.duration > 0) td.textContent = fmtTime(state.duration);
     }
 
-    // 자동 넘기기
+    // 자동 넘기기 (자동 따라가기)
     var sheets = getSheets(song);
     var steps = stepCount(sheets, song.viewMode);
     if (song.autoAdvance && steps > 1) {
-      var target = autoTarget(song, steps, state.current + (song.syncAdjust || 0), state.duration);
+      var target = autoTarget(song, steps, state.current, state.duration);
       if (target != null) {
         if (state.manualHold) {
           if (state.lastAutoTarget !== null && target !== state.lastAutoTarget) {
@@ -1012,6 +1064,20 @@
     refreshAutoStatus(song, steps);
   }
 
+  /* 지금 재생 위치에 해당하는 악보 칸으로 즉시 이동 (10초 이동·진행바 이동 시) */
+  function syncPageNow(song) {
+    if (!song || !song.autoAdvance) return;
+    var sheets = getSheets(song);
+    var steps = stepCount(sheets, song.viewMode);
+    if (steps <= 1) return;
+    var target = autoTarget(song, steps, state.current, state.duration);
+    if (target == null) return;
+    state.manualHold = false;
+    state.lastAutoTarget = target;
+    if (target !== state.page) { state.page = target; updateSheetView(); }
+    else refreshAutoStatus(song, steps);
+  }
+
   function equalThresholds(song, steps, duration) {
     if (!duration || duration <= 1) return null;
     var start = clamp(song.startOffset || 0, 0, Math.max(0, duration - 0.5));
@@ -1021,19 +1087,22 @@
     return arr;
   }
 
+  /* t: 유튜브 현재 재생 시간(초). syncAdjust > 0 이면 악보 넘김을 그만큼 늦춥니다. */
   function autoTarget(song, steps, t, duration) {
+    var adj = Number(song.syncAdjust) || 0;
+    var tt = t - adj;
     if (song.syncMode === 'taps') {
       var target = 0;
       for (var k = 0; k < steps - 1; k++) {
         var b = song.taps[k];
-        if (typeof b === 'number' && isFinite(b) && t >= b) target = k + 1;
+        if (typeof b === 'number' && isFinite(b) && tt >= b) target = k + 1;
       }
       return target;
     }
     var th = equalThresholds(song, steps, duration);
     if (!th) return null;
     var r = 0;
-    for (var i = 0; i < th.length; i++) { if (t >= th[i]) r = i; }
+    for (var i = 0; i < th.length; i++) { if (tt >= th[i]) r = i; }
     return r;
   }
 
@@ -1047,6 +1116,7 @@
       for (var k = 0; k < steps - 1; k++) if (typeof song.taps[k] === 'number') rec++;
       if (!rec) return '탭을 찍으면 넘어가요';
     }
+    if (state.playerState === 2) return '일시정지 · 재생하면 이어서 따라가요 (' + (state.page + 1) + ' / ' + steps + '칸)';
     return '따라가는 중 · ' + (state.page + 1) + ' / ' + steps + '칸';
   }
 
@@ -1102,6 +1172,7 @@
         '<button type="button" class="pgbtn" id="pgNext">다음<svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg></button>' +
       '</div>' +
       '<p class="hint center">악보를 누르면 크게 볼 수 있어요 · 악보를 좌우로 밀어서 넘길 수 있어요</p>' +
+      (sheets[0].builtin ? '<p class="hint center" id="builtinNote">기본으로 들어 있는 악보예요 · 내 악보를 올리면 올린 악보를 먼저 보여 줘요</p>' : '') +
       '<div class="sync-panel">' +
         '<div class="sync-top">' +
           '<label class="switch"><input type="checkbox" id="autoToggle"><span class="track"></span><span class="lbl">자동 넘기기</span></label>' +
@@ -1346,7 +1417,7 @@
   function recordTap(song, steps) {
     var page = state.page;
     if (page >= steps - 1) { toast('마지막 칸이에요. 앞 칸에서 눌러 주세요.'); return; }
-    var t = Math.round(((state.current || 0) + (song.syncAdjust || 0)) * 100) / 100;
+    var t = Math.round((state.current || 0) * 100) / 100;
     if (t < 0) t = 0;
     while (song.taps.length < steps - 1) song.taps.push(null);
     song.taps[page] = t;
@@ -1550,6 +1621,13 @@
       removed: []
     };
     var d = state.draft;
+    if (!d.sheets.length) {
+      // 직접 올린 악보가 없으면 기본 내장 악보를 안내용으로 보여 줍니다 (저장 시 건드리지 않음)
+      builtinSheetUrls(base).forEach(function (url, i) {
+        var file = String(url).split('/').pop() || ('page-' + pad2(i + 1) + '.webp');
+        d.sheets.push({ kind: 'builtin', id: 'builtin:' + base.id + ':' + i, name: file, url: url });
+      });
+    }
     var app = document.getElementById('app');
     app.innerHTML =
       '<div class="form-page">' +
@@ -1610,6 +1688,10 @@
     var fs = document.getElementById('fSheets');
     fs.addEventListener('change', function () {
       var files = Array.prototype.slice.call(fs.files || []);
+      // 내 악보를 올리기 시작하면 내장 악보 안내는 목록에서 빼고 내 악보로 보여 줍니다.
+      if (files.length && d.sheets.some(function (it) { return it.kind === 'builtin'; })) {
+        d.sheets = d.sheets.filter(function (it) { return it.kind !== 'builtin'; });
+      }
       files.forEach(function (f) {
         if (!f.type || f.type.indexOf('image/') !== 0) { toast('이미지 파일만 넣을 수 있어요: ' + f.name); return; }
         d.sheets.push({ kind: 'new', blob: f, name: f.name || 'sheet', url: URL.createObjectURL(f) });
@@ -1641,12 +1723,12 @@
       html += '<li class="se-item">' +
         '<span class="se-num">' + (i + 1) + '</span>' +
         '<img src="' + it.url + '" alt="" draggable="false">' +
-        '<span class="se-name">' + esc(it.name || '') + '</span>' +
-        '<span class="se-btns">' +
+        '<span class="se-name">' + esc(it.name || '') + (it.kind === 'builtin' ? ' · 기본 악보' : '') + '</span>' +
+        (it.kind === 'builtin' ? '' : '<span class="se-btns">' +
           '<button type="button" class="sebtn" data-act="up" data-i="' + i + '" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '><svg class="ic" aria-hidden="true"><use href="#i-up"></use></svg></button>' +
           '<button type="button" class="sebtn" data-act="down" data-i="' + i + '" aria-label="아래로"' + (i === d.sheets.length - 1 ? ' disabled' : '') + '><svg class="ic" aria-hidden="true"><use href="#i-down"></use></svg></button>' +
           '<button type="button" class="sebtn del" data-act="del" data-i="' + i + '" aria-label="빼기"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>' +
-        '</span>' +
+        '</span>') +
       '</li>';
     });
     html += '</ol>';
@@ -1691,6 +1773,7 @@
 
     var keepIds = [], newIds = [];
     d.sheets.forEach(function (it) {
+      if (it.kind === 'builtin') return;
       if (it.kind === 'existing') { keepIds.push(it.id); return; }
       var rec = { id: uid(), songId: song.id, name: it.name || 'sheet', type: (it.blob && it.blob.type) || 'image/*', blob: it.blob };
       state.sheets[rec.id] = rec;
