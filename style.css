@@ -439,7 +439,7 @@ img{max-width:100%}
 /* ---------- 제목 옆 캐릭터 ---------- */
 .list-title-row{display:flex;align-items:center;gap:12px}
 .list-title-row h1{margin:0}
-.title-mascot{width:58px;height:58px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.title-mascot{width:84px;height:84px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4))}
 
 /* ---------- toast ---------- */
 .toast{
