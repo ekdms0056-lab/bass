@@ -45,6 +45,17 @@
     { id: 'love-is-blind', title: 'Love is Blind', artist: 'CODE KUNST, Jung Kook', bpm: 105, youtubeId: '12s3TIigzeI', sheets: BUILTIN_SHEETS['love-is-blind'].slice() }
   ];
 
+  // 기본 내장 싱크 프리셋 — 실제 음원(YouTube 12s3TIigzeI, 3:18) 기준으로 계산한 줄 경계 시각(초)
+  // · Love is Blind: 악보 12/8, ♩=105 → 한 마디(점4분음표 4박) = 3.4286초 (= ♩. 70 BPM), 4마디(한 줄) = 13.714초
+  // · 곡은 0:00에서 거의 바로 시작(첫 박 약 0.16초). 56마디가 약 192.2초에 끝나고 남은 약 5.8초는 마지막 음의 여운
+  // · tapsLine[i] = (i+1)번째 줄과 (i+2)번째 줄 사이 경계 = 0.16 + (i+1) × 13.714초 (2~14번째 줄이 시작되는 시각)
+  var BUILTIN_SYNC = {
+    'love-is-blind': {
+      syncMode: 'taps',
+      tapsLine: [13.87, 27.59, 41.30, 55.02, 68.73, 82.45, 96.16, 109.87, 123.59, 137.30, 151.02, 164.73, 178.45]
+    }
+  };
+
   var RATES = [0.25, 0.5, 0.75, 1];
 
   /* ============================================================
@@ -215,6 +226,24 @@
       out[wasDouble ? (k * 2 + 1) : k] = old[k];
     }
     return out;
+  }
+
+  // 직접 탭해서 기록한 줄 경계가 하나라도 있는지
+  function hasRecordedTaps(song) {
+    var arr = (song && song.tapsLine) || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (typeof arr[i] === 'number' && isFinite(arr[i])) return true;
+    }
+    return false;
+  }
+  // 기본 내장 싱크 프리셋 적용 — 직접 탭한 기록이 없을 때만. 적용했으면 true
+  function applyBuiltinSync(song) {
+    var preset = song && BUILTIN_SYNC[song.id];
+    if (!preset) return false;
+    if (hasRecordedTaps(song)) return false;   // 사용자가 직접 탭한 기록이 있으면 그대로 유지
+    song.syncMode = preset.syncMode;
+    song.tapsLine = preset.tapsLine.slice();
+    return true;
   }
 
   function normalizeSong(s) {
@@ -1909,14 +1938,21 @@
       var songs = r[0] || [], sheets = r[1] || [], meta = r[2];
       state.songs = songs.map(normalizeSong);
       sheets.forEach(function (rec) { state.sheets[rec.id] = rec; });
-      if (meta) return null;
+      // 이미 저장돼 있던 기본 곡(IndexedDB)에도, 직접 탭한 기록이 없으면 내장 싱크 프리셋을 채워 넣습니다.
+      var presetApplied = state.songs.filter(applyBuiltinSync);
+      if (meta) {
+        if (presetApplied.length) return Promise.all(presetApplied.map(function (s) { return saveSong(s, true); }));
+        return null;
+      }
       if (state.songs.length === 0) {
         var base = Date.now();
         var seeded = SEED_SONGS.map(function (s, i) {
-          return normalizeSong({
+          var song = normalizeSong({
             id: s.id, title: s.title, artist: s.artist, bpm: s.bpm, youtubeId: s.youtubeId,
             status: 'learning', createdAt: base + i, updatedAt: base + i
           });
+          applyBuiltinSync(song);
+          return song;
         });
         state.songs = seeded;
         return Promise.all(seeded.map(function (s) { return idbPut(ST_SONGS, s); }))
