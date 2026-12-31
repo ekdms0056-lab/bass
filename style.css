@@ -436,6 +436,11 @@ img{max-width:100%}
 .zoom-scroll{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .zoom-scroll img{display:block;width:100%;height:auto;max-width:none;margin:0 auto;background:#fff}
 
+/* ---------- 제목 옆 캐릭터 ---------- */
+.list-title-row{display:flex;align-items:center;gap:12px}
+.list-title-row h1{margin:0}
+.title-mascot{width:58px;height:58px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+
 /* ---------- toast ---------- */
 .toast{
   position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));z-index:200;

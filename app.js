@@ -507,7 +507,7 @@
     var app = document.getElementById('app');
     app.innerHTML =
       '<div class="list-page">' +
-        '<header class="list-head"><h1>베이스 연습실</h1><p class="sub">곡을 고르면 유튜브 영상과 악보를 함께 보며 연습할 수 있어요.</p></header>' +
+        '<header class="list-head"><div class="list-title-row"><h1>베이스 연습실</h1><img class="title-mascot" src="mascot.png?v=1" alt=""></div><p class="sub">곡을 고르면 유튜브 영상과 악보를 함께 보며 연습할 수 있어요.</p></header>' +
         '<div class="search-wrap"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><input id="searchInput" type="search" placeholder="곡 제목·아티스트로 찾기" value="' + esc(state.query) + '" autocomplete="off" enterkeyhint="search" aria-label="곡 검색"></div>' +
         '<div id="listBody"></div>' +
         '<div class="backup-row">' +
@@ -565,7 +565,6 @@
           '<span class="row-main"><span class="row-title">' + esc(s.title) + '</span><span class="row-meta">' + esc(meta || '아티스트 미입력') + '</span></span>' +
           '<span class="row-side">' +
             '<span class="badge ' + s.status + '"><i></i>' + (s.status === 'learned' ? '배운 곡' : '배우는 중') + '</span>' +
-            (sheetN ? '<span class="sheet-pill">악보 ' + sheetN + sheetUnitOf(s) + '</span>' : '<span class="sheet-pill none">악보 없음</span>') +
           '</span>' +
           '<svg class="ic chev" aria-hidden="true"><use href="#i-chev-r"></use></svg>' +
         '</button></li>';
