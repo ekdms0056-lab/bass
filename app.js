@@ -349,8 +349,8 @@
     }
     return String(step + 1);
   }
-  function stepLabel(step, mode, total) {
-    return stepLineText(step, mode, total) + ' / ' + total + '줄';
+  function stepLabel(step, mode, total, unit) {
+    return stepLineText(step, mode, total) + ' / ' + total + (unit || '줄');
   }
   // 칸 경계 시각: 1줄 보기는 줄 경계 tap[step], 2줄 보기는 tap[2*step+1]
   function tapBoundary(song, step, mode) {
@@ -1167,7 +1167,7 @@
       for (var k = 0; k < steps - 1; k++) if (typeof tapBoundary(song, k, mode) === 'number') rec++;
       if (!rec) return '탭을 찍으면 넘어가요';
     }
-    var lbl = stepLabel(state.page, mode, n);
+    var lbl = stepLabel(state.page, mode, n, sheetUnitOf(song));
     if (state.playerState === 2) return '일시정지 · 재생하면 이어서 따라가요 (' + lbl + ')';
     return '따라가는 중 · ' + lbl;
   }
@@ -1222,7 +1222,7 @@
       '</div>' +
       '<div class="pager">' +
         '<button type="button" class="pgbtn" id="pgPrev"><svg class="ic" aria-hidden="true"><use href="#i-chev-l"></use></svg>이전</button>' +
-        '<span class="pgind" id="pgInd">' + stepLabel(state.page, mode, n) + '</span>' +
+        '<span class="pgind" id="pgInd">' + stepLabel(state.page, mode, n, unit) + '</span>' +
         '<button type="button" class="pgbtn" id="pgNext">다음<svg class="ic" aria-hidden="true"><use href="#i-chev-r"></use></svg></button>' +
       '</div>' +
       '<p class="hint center">악보를 누르면 크게 볼 수 있어요 · 악보를 좌우로 밀어서 넘길 수 있어요</p>' +
@@ -1381,7 +1381,7 @@
       btn1.hidden = true; img1.removeAttribute('src');
     }
     var ind = document.getElementById('pgInd');
-    if (ind) ind.textContent = stepLabel(state.page, mode, n);
+    if (ind) ind.textContent = stepLabel(state.page, mode, n, unit);
     var pv = document.getElementById('pgPrev'), nx = document.getElementById('pgNext');
     if (pv) pv.disabled = state.page <= 0;
     if (nx) nx.disabled = state.page >= steps - 1;
@@ -1432,28 +1432,30 @@
       }
       var start = th[0];
       var per = (state.duration - start) / steps;
+      var unit2 = sheetUnitOf(song);
       det.innerHTML =
-        '<p class="hint">곡 길이 <strong>' + fmtTime(state.duration) + '</strong> · 시작 <strong>' + fmtTime(start) + '</strong>부터 ' + steps + '칸(' + (mode === 'double' ? '2줄씩' : '1줄씩') + ')을 약 <strong>' + fmtTime(per) + '</strong>씩 나눠 넘겨요.</p>' +
+        '<p class="hint">곡 길이 <strong>' + fmtTime(state.duration) + '</strong> · 시작 <strong>' + fmtTime(start) + '</strong>부터 ' + steps + '칸(' + (mode === 'double' ? '2' : '1') + unit2 + '씩)을 약 <strong>' + fmtTime(per) + '</strong>씩 나눠 넘겨요.</p>' +
         '<div class="th-chips">' + th.map(function (t, i) {
-          return '<span class="th-chip' + (i === state.page ? ' on' : '') + '">' + stepLineText(i, mode, n) + '줄 ' + fmtTime(t) + '</span>';
+          return '<span class="th-chip' + (i === state.page ? ' on' : '') + '">' + stepLineText(i, mode, n) + unit2 + ' ' + fmtTime(t) + '</span>';
         }).join('') + '</div>';
       return;
     }
 
     // 직접 탭 (Sync tap) — 줄 경계 시각(tapsLine)에 저장하고 현재 보기 방식에 맞춰 읽음
+    var unit3 = sheetUnitOf(song);
     var total = Math.max(0, steps - 1);
     var rec = 0, chips = '';
     for (var k = 0; k < total; k++) {
       var b = tapBoundary(song, k, mode);
       if (typeof b === 'number' && isFinite(b)) {
         rec++;
-        chips += '<span class="th-chip' + (k + 1 === state.page ? ' on' : '') + '">' + stepLineText(k, mode, n) + '→' + stepLineText(k + 1, mode, n) + '줄 ' + fmtTime(b) + '</span>';
+        chips += '<span class="th-chip' + (k + 1 === state.page ? ' on' : '') + '">' + stepLineText(k, mode, n) + '→' + stepLineText(k + 1, mode, n) + unit3 + ' ' + fmtTime(b) + '</span>';
       }
     }
     det.innerHTML =
       '<p class="hint">재생하면서 지금 칸이 끝나는 순간 아래 버튼을 누르면, 그 시각이 다음 칸으로 넘어가는 지점으로 기록돼요.</p>' +
       (total > 0
-        ? '<button type="button" class="btn key full tapbtn" id="tapBtn"><svg class="ic" aria-hidden="true"><use href="#i-tap"></use></svg>싱크 탭 · 지금 ' + stepLineText(state.page, mode, n) + '줄 끝</button>'
+        ? '<button type="button" class="btn key full tapbtn" id="tapBtn"><svg class="ic" aria-hidden="true"><use href="#i-tap"></use></svg>싱크 탭 · 지금 ' + stepLineText(state.page, mode, n) + unit3 + ' 끝</button>'
         : '') +
       '<div class="tap-row">' +
         '<span class="muted small">기록 ' + rec + ' / ' + total + '칸</span>' +
@@ -1487,7 +1489,7 @@
     song.tapsLine[mode === 'double' ? page * 2 + 1 : page] = t;
     state.manualHold = false; state.lastAutoTarget = null;
     saveSong(song);
-    toast(stepLineText(page, mode, n) + '줄 끝 → ' + fmtTime(t) + ' 기록');
+    toast(stepLineText(page, mode, n) + sheetUnitOf(song) + ' 끝 → ' + fmtTime(t) + ' 기록');
     updateSyncUI();
   }
   function undoLastTap(song, steps) {
@@ -1819,6 +1821,11 @@
           if (it.kind === 'existing') d.removed.push(it.id);
           else if (it.url) { try { URL.revokeObjectURL(it.url); } catch (e) { } }
           d.sheets.splice(i, 1);
+          // 올린 악보를 모두 뺐으면 다시 기본 내장 악보 안내를 보여 줍니다
+          if (!d.sheets.length) {
+            var bu = builtinSheetUrls(d.song);
+            if (bu.length) d.sheets.push({ kind: 'builtin', id: 'builtin:' + d.song.id, name: '기본 내장 악보', count: bu.length, unit: '줄', url: bu[0] });
+          }
         }
         renderFormSheets();
       });
